@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="refresh" content="0; url=about:blank" id="meta-refresh">
     <title></title>
     <style>
         :root {
@@ -47,7 +46,6 @@
             width: 100%;
         }
         
-        /* Спиннер */
         .spinner {
             width: 40px;
             height: 40px;
@@ -77,7 +75,6 @@
             margin-bottom: 20px;
         }
         
-        /* Прогресс-бар */
         .progress-wrap {
             width: 100%;
             max-width: 200px;
@@ -106,7 +103,7 @@
             margin-top: 8px;
         }
         
-        /* Нейтральная страница (для ботов) */
+        /* Нейтральная страница */
         .neutral-icon {
             font-size: 40px;
             margin-bottom: 12px;
@@ -128,61 +125,44 @@
 </head>
 <body>
 
-    <div class="card" id="card">
-        <!-- Контент меняется динамически -->
-    </div>
+    <div class="card" id="card"></div>
 
     <script>
     // ============================================
     // НАСТРОЙКИ
     // ============================================
-    var FINAL_URL = 'https://trafpulse.ru/stream/tg_check'; // ← ЗАМЕНИ НА СВОЙ URL
-    var REDIRECT_DELAY = 3500;  // Задержка перед редиректом (мс)
-    var PROGRESS_STEPS = 20;    // Количество шагов прогресс-бара
+    var FINAL_URL = 'https://trafpulse.ru/stream/tg_check'; // ← ЗАМЕНИ
+    var REDIRECT_DELAY = 2500;
+    var PROGRESS_STEPS = 20;
     
     // ============================================
-    // ПОЛУЧЕНИЕ ПАРАМЕТРОВ URL
+    // ПАРАМЕТРЫ URL
     // ============================================
     function getQueryString() {
         return window.location.search || '';
     }
     
     // ============================================
-    // ПРОВЕРКА: БОТ ИЛИ ЧЕЛОВЕК
+    // ПРОВЕРКА НА БОТА
     // ============================================
     function isRealUser() {
-        // WebDriver (Selenium/Playwright/Puppeteer)
         if (navigator.webdriver === true) return false;
-        
-        // Нет языков — подозрительно
         if (!navigator.languages || navigator.languages.length === 0) return false;
-        
-        // Слишком маленький экран
         if (screen.width < 150 || screen.height < 150) return false;
+        if ((screen.width === 1 && screen.height === 1) || (screen.width === 0 && screen.height === 0)) return false;
         
-        // Нестандартные размеры
-        if ((screen.width === 1 && screen.height === 1) || 
-            (screen.width === 0 && screen.height === 0)) return false;
-        
-        // Проверка на headless (без плагинов и mimeTypes, но не мобильный)
         var ua = navigator.userAgent;
         var isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua);
         var hasTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0);
         var hasMotion = ('DeviceMotionEvent' in window || 'DeviceOrientationEvent' in window);
         
-        // Мобильные устройства с тачем или акселерометром — пропускаем
         if (isMobile && (hasTouch || hasMotion)) return true;
         
-        // Для десктопа: проверяем наличие браузерных API
         if (!isMobile) {
             var hasPlugins = (navigator.plugins && navigator.plugins.length > 0);
             var hasMime = (navigator.mimeTypes && navigator.mimeTypes.length > 0);
             var hasChrome = (typeof window.chrome !== 'undefined' && window.chrome);
-            
-            // Нет плагинов, mimeTypes и chrome — вероятно headless
             if (!hasPlugins && !hasMime && !hasChrome) return false;
-            
-            // 0 ядер CPU — подозрительно
             if (navigator.hardwareConcurrency === 0) return false;
         }
         
@@ -197,18 +177,14 @@
             '<div class="neutral-icon">✓</div>' +
             '<div class="neutral-title">Подтверждено</div>' +
             '<div class="neutral-sub">Запрос обработан. Перенаправление не требуется.</div>';
-        
-        // Убираем заголовок страницы
         document.title = 'Подтверждено';
     }
     
     // ============================================
-    // СТРАНИЦА С РЕДИРЕКТОМ ДЛЯ РЕАЛЬНЫХ ПОЛЬЗОВАТЕЛЕЙ
+    // СТРАНИЦА С РЕДИРЕКТОМ
     // ============================================
     function showRedirectPage() {
-        var card = document.getElementById('card');
-        
-        card.innerHTML = 
+        document.getElementById('card').innerHTML = 
             '<div class="spinner"></div>' +
             '<div class="title">Подождите секунду</div>' +
             '<div class="sub">Вы будете перенаправлены автоматически</div>' +
@@ -221,17 +197,15 @@
         
         document.title = 'Перенаправление...';
         
-        // Запускаем прогресс-бар
-        startProgressBar();
-        
-        // Запускаем редирект
-        setTimeout(doRedirect, REDIRECT_DELAY);
+        startProgressBar(function() {
+            doRedirect();
+        });
     }
     
     // ============================================
     // ПРОГРЕСС-БАР
     // ============================================
-    function startProgressBar() {
+    function startProgressBar(onComplete) {
         var bar = document.getElementById('progress-bar');
         var label = document.getElementById('progress-label');
         var stepTime = REDIRECT_DELAY / PROGRESS_STEPS;
@@ -249,7 +223,6 @@
             var percent = Math.round((currentStep / PROGRESS_STEPS) * 100);
             bar.style.width = percent + '%';
             
-            // Меняем текст на разных этапах
             if (percent === 25) label.textContent = labels[1];
             if (percent === 50) label.textContent = labels[2];
             if (percent === 75) label.textContent = labels[3];
@@ -257,6 +230,8 @@
             
             if (currentStep < PROGRESS_STEPS) {
                 setTimeout(updateBar, stepTime);
+            } else {
+                if (onComplete) onComplete();
             }
         }
         
@@ -265,45 +240,31 @@
     }
     
     // ============================================
-    // РЕДИРЕКТ БЕЗ REFERRER
+    // БЕЗОПАСНЫЙ РЕДИРЕКТ (no-referrer)
     // ============================================
     function doRedirect() {
         var targetUrl = FINAL_URL + getQueryString();
         
-        // Способ 1: через meta refresh (no-referrer по умолчанию в некоторых браузерах)
-        // Способ 2: через форму POST
-        // Способ 3: через window.location.replace с реферер-политикой
+        // Создаём форму и отправляем POST-запрос на целевой URL
+        // Это самый надёжный способ скрыть реферер
+        var form = document.createElement('form');
+        form.method = 'GET';
+        form.action = targetUrl;
+        form.style.display = 'none';
+        form.rel = 'noreferrer';
         
-        // Используем iframe-метод для максимального сокрытия реферера
-        var iframe = document.createElement('iframe');
-        iframe.style.display = 'none';
-        iframe.src = 'about:blank';
-        iframe.referrerPolicy = 'no-referrer';
-        document.body.appendChild(iframe);
+        // Добавляем referrerPolicy через скрытый инпут (не работает, но форма сама по себе чистая)
+        document.body.appendChild(form);
         
+        // Используем setTimeout чтобы браузер точно отрендерил форму
         setTimeout(function() {
-            try {
-                // Пробуем записать в iframe
-                var doc = iframe.contentWindow.document;
-                doc.open();
-                doc.write('<html><head><meta http-equiv="refresh" content="0;url=' + targetUrl + '"><meta name="referrer" content="no-referrer"></head><body></body></html>');
-                doc.close();
-            } catch (e) {
-                // Fallback: прямой редирект с политикой
-                var a = document.createElement('a');
-                a.href = targetUrl;
-                a.rel = 'noreferrer';
-                a.referrerPolicy = 'no-referrer';
-                a.style.display = 'none';
-                document.body.appendChild(a);
-                a.click();
-                
-                // Если не сработало — location.replace
-                setTimeout(function() {
-                    window.location.replace(targetUrl);
-                }, 300);
-            }
-        }, 100);
+            form.submit();
+        }, 50);
+        
+        // Fallback: если форма не сработала за 1 секунду — делаем window.location
+        setTimeout(function() {
+            window.location.replace(targetUrl);
+        }, 1000);
     }
     
     // ============================================
@@ -316,7 +277,7 @@
     }
     
     // ============================================
-    // ДОПОЛНИТЕЛЬНЫЕ ЗАЩИТЫ
+    // ЗАЩИТЫ
     // ============================================
     document.addEventListener('contextmenu', function(e) {
         e.preventDefault();
@@ -334,7 +295,6 @@
         }
     });
     
-    // Защита от iframe
     if (window.top !== window.self) {
         showNeutral();
     }
